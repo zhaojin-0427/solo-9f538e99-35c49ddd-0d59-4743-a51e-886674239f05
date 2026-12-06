@@ -1,0 +1,8 @@
+# 运行时依赖（Docker 镜像只安装这一个）
+-r requirements.txt
+
+# 本地自测与演示视频生成（不进运行镜像）
+pytest>=8
+pillow>=10
+imageio-ffmpeg>=0.5
+pyyaml>=6

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}篮球技术台 · 节次回看{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('index') }}">
+    <span class="brand-mark">🏀</span>
+    <span class="brand-text">
+      <strong>篮球技术台</strong>
+      <small>按比赛钟找判罚录像 · 单节回看</small>
+    </span>
+  </a>
+  <nav class="topnav">
+    <a href="{{ url_for('index') }}">节次列表</a>
+    <span class="env-tag">Flask + SQLite · Docker Compose</span>
+  </nav>
+</header>
+
+<main class="page">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <span>计时模型：整秒槽 · 开局默认停表 · 走表每秒减一 · 到零停住 · 拨表仅限停表</span>
+</footer>
+
+<div id="toast-root" class="toast-root" aria-live="polite"></div>
+<script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

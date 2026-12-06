@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}{{ initial.quarter.title }} · 单节回看{% endblock %}
+{% block content %}
+<div class="quarter-head">
+  <a class="back-link" href="{{ url_for('index') }}">← 节次列表</a>
+  <div class="quarter-head-text">
+    <h1 id="q-title">{{ initial.quarter.title }}</h1>
+    <div class="q-meta" id="q-meta">
+      <span>原片：{{ initial.quarter.original_name }}</span>
+      <span id="q-duration">时长 {{ '%.1f'|format(initial.quarter.duration or 0) }}s</span>
+      <span>开局剩余 <b id="q-initial">{{ initial.quarter.initial_remaining }}</b>s · 默认停表</span>
+    </div>
+  </div>
+</div>
+
+<div class="review-grid">
+  <!-- 左列：视频、时间轴、标记表 -->
+  <div class="col-main">
+    <section class="card video-card">
+      <div class="video-wrap">
+        <video id="video" controls preload="metadata" playsinline
+               src="{{ url_for('media_video', quarter_id=initial.quarter.id, name=initial.quarter.stored_name) }}"></video>
+        <div id="range-overlay" class="range-overlay hidden"></div>
+      </div>
+
+      <div class="frame-bar">
+        <div class="frame-readout">
+          <span class="readout-item">当前整秒 <b id="cur-sec">0</b>s</span>
+          <span class="readout-item">计时读数 <b id="cur-reading">–</b> 秒</span>
+          <span id="cur-mode" class="mode-pill mode-unknown">状态未知</span>
+        </div>
+        <div class="entry-sec">
+          <label for="entry-sec-input">录入秒数</label>
+          <input id="entry-sec-input" type="number" min="0" step="1" value="0" inputmode="numeric">
+          <button type="button" class="btn btn-ghost btn-sm" id="sync-sec-btn">取当前帧</button>
+        </div>
+        <div class="entry-sec initial-sec">
+          <label for="initial-remaining-input">开局剩余秒数（默认停表）</label>
+          <input id="initial-remaining-input" type="number" min="0" max="86400" step="1" inputmode="numeric">
+          <button type="button" class="btn btn-ghost btn-sm" id="save-initial-btn">保存开局读数</button>
+        </div>
+      </div>
+
+      <div class="marker-actions">
+        <button type="button" class="btn btn-start" data-marker-kind="start">▶ 开表</button>
+        <button type="button" class="btn btn-stop" data-marker-kind="stop">⏸ 停表</button>
+        <div class="adjust-group">
+          <button type="button" class="btn btn-adjust" data-marker-kind="adjust">⏱ 拨表</button>
+          <input id="adjust-remaining" type="number" min="0" max="86400" step="1"
+                 placeholder="拨后剩余秒" inputmode="numeric">
+        </div>
+        <span class="rule-hint" id="marker-rule-hint">
+          拨表只在停表时办理；同一整秒可按操作顺序连续录入「停表 → 拨表」。
+        </span>
+      </div>
+    </section>
+
+    <section class="card ruler-card">
+      <div class="card-head">
+        <h2>画面时间轴</h2>
+        <div class="legend">
+          <span><i class="lg lg-start"></i>开表</span>
+          <span><i class="lg lg-stop"></i>停表</span>
+          <span><i class="lg lg-adjust"></i>拨表</span>
+          <span><i class="lg lg-hit"></i>命中区间</span>
+          <span><i class="lg lg-evidence"></i>圈选证据</span>
+          <span><i class="lg lg-playhead"></i>播放头</span>
+        </div>
+      </div>
+      <div id="ruler" class="ruler" title="点击时间轴可跳转到对应整秒"></div>
+      <div id="ruler-ticks" class="ruler-ticks"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>开表 / 停表 / 拨表标记</h2>
+        <span class="muted small">标记按整秒保存，引擎按 (秒, 录入顺序) 重算计时</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>整秒</th><th>画面时间</th><th>操作</th><th>剩余秒数</th><th>录入时间</th><th></th></tr>
+          </thead>
+          <tbody id="marker-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 右列：查询、圈选、证据 -->
+  <aside class="col-side">
+    <section class="card query-card">
+      <h2>按剩余秒数查判罚画面</h2>
+      <div class="query-row">
+        <input id="query-reading" type="number" min="0" max="86400" step="1" placeholder="输入剩余秒数，如 103">
+        <button id="query-btn" class="btn btn-primary">查询</button>
+      </div>
+      <p class="muted small">
+        列出读数等于该秒数的<b>全部连续画面区间</b>；停表长区间、走表单秒、拨表后重现都会列出，点「回放」即按区间播放。
+      </p>
+      <div id="interval-list" class="interval-list">
+        <div class="placeholder-box">输入一个比赛钟剩余秒数开始查询。</div>
+      </div>
+    </section>
+
+    <section class="card circle-card hidden" id="circle-card">
+      <h2>在命中区间内圈选待核片段</h2>
+      <div id="circle-info" class="circle-info"></div>
+      <div class="circle-sliders">
+        <div class="slider-row">
+          <label for="seg-start-range">起秒 <b id="seg-start-label">0</b>s</label>
+          <input type="range" id="seg-start-range" min="0" max="0" step="1" value="0">
+          <input type="number" id="seg-start-num" class="sec-num" min="0" step="1">
+        </div>
+        <div class="slider-row">
+          <label for="seg-end-range">止秒 <b id="seg-end-label">0</b>s</label>
+          <input type="range" id="seg-end-range" min="0" max="0" step="1" value="0">
+          <input type="number" id="seg-end-num" class="sec-num" min="0" step="1">
+        </div>
+        <div class="slider-hint">也可点「取当前帧」把视频当前整秒设为起/止：
+          <button type="button" class="btn btn-ghost btn-xs" id="set-start-current">设为起秒</button>
+          <button type="button" class="btn btn-ghost btn-xs" id="set-end-current">设为止秒</button>
+        </div>
+      </div>
+      <div class="circle-actions">
+        <button id="save-evidence-btn" class="btn btn-primary">保存结果并确认</button>
+        <button id="cancel-circle-btn" class="btn btn-ghost">取消圈选</button>
+      </div>
+      <p class="muted small">
+        确认以<b>保存那一刻生效的计时</b>为准：圈选片段整段仍对应原读数才通过；否则保留为待核并提示重新选择。
+      </p>
+    </section>
+
+    <section class="card evidence-card">
+      <h2>证据存证</h2>
+      <h3 class="evidence-section-title is-confirmed">已确认证据 <span class="count-pill" id="confirmed-count">0</span></h3>
+      <div id="confirmed-list" class="evidence-list"></div>
+      <h3 class="evidence-section-title is-pending">待核片段 <span class="count-pill count-pill-warn" id="pending-count">0</span></h3>
+      <div id="pending-list" class="evidence-list"></div>
+    </section>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>window.__INITIAL__ = {{ initial|tojson }};</script>
+<script src="{{ url_for('static', filename='js/quarter.js') }}"></script>
+{% endblock %}

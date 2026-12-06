@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Runtime data (SQLite + uploaded videos) — keep directory, ignore contents
+/data/*
+!/data/.gitkeep
+!/data/uploads/.gitkeep
+
+# Local tooling / OS
+.DS_Store
+*.log
+
+# Generated demo frames
+/tools/.build/

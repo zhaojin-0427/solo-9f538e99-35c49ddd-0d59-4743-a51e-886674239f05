@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}节次列表 · 篮球技术台回看{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>上传本节原片，按比赛钟定位判罚画面</h1>
+  <p class="hero-desc">
+    按画面整秒录入<strong>开表 / 停表 / 拨表</strong>标记；输入剩余秒数即可列出全部连续命中的画面区间
+    （停表区间、拨回重现均包含），圈选待核片段并保存确认。计时标记与证据均存入 SQLite。
+  </p>
+  <ol class="workflow">
+    <li><b>1. 上传原片</b><span>填写开局剩余秒数（默认停表）</span></li>
+    <li><b>2. 录入标记</b><span>在整秒画面上记录开/停/拨表</span></li>
+    <li><b>3. 查询与圈选</b><span>按读数找区间，圈出待核片段</span></li>
+    <li><b>4. 确认存证</b><span>保存时刻复核整段读数后生效</span></li>
+  </ol>
+</section>
+
+<div class="index-grid">
+  <section class="card upload-card">
+    <h2>上传一节原片</h2>
+    <form id="upload-form" action="{{ url_for('upload_form') }}" method="post" enctype="multipart/form-data">
+      <label class="field">
+        <span>节次标题</span>
+        <input type="text" name="title" maxlength="120" placeholder="例如：2026 联赛 第3节 01-02 场">
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>开局剩余秒数（开局默认停表）</span>
+          <input type="number" name="initial_remaining" id="initial-remaining" min="0" max="86400"
+                 step="1" value="{{ default_initial }}" required>
+        </label>
+        <label class="field">
+          <span>视频时长（秒，自动读取）</span>
+          <input type="number" name="duration" id="duration-input" min="0" step="0.1" placeholder="选择文件后自动填写" readonly>
+        </label>
+      </div>
+      <label class="field file-field">
+        <span>本节原片视频（mp4 / webm / mov 等浏览器可播放格式）</span>
+        <input type="file" name="video" id="video-file" accept="video/*" required>
+        <div id="file-meta" class="file-meta">尚未选择文件</div>
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="upload-btn">上传并进入回看页</button>
+        <button type="button" class="btn btn-ghost" id="demo-seed-btn"
+                {% if not demo_asset_available %}disabled title="演示视频资源未包含在当前镜像中"{% endif %}>
+          载入内置演示片段（90 秒）
+        </button>
+      </div>
+      <p class="form-hint" id="upload-hint"></p>
+    </form>
+  </section>
+
+  <section class="card list-card">
+    <h2>已建节次 <span class="count-pill">{{ quarters|length }}</span></h2>
+    {% if quarters %}
+    <div class="quarter-list">
+      {% for q in quarters %}
+      <article class="quarter-item" data-id="{{ q.id }}">
+        <div class="quarter-main">
+          <a class="quarter-title" href="{{ url_for('quarter_page', quarter_id=q.id) }}">{{ q.title }}</a>
+          <div class="quarter-meta">
+            <span>ID {{ q.id }}</span>
+            <span>{{ q.original_name }}</span>
+            {% if q.duration %}<span>时长 {{ '%.0f'|format(q.duration) }}s</span>{% endif %}
+            <span>开局 {{ q.initial_remaining }}s（停表）</span>
+            <span>创建于 {{ q.created_at }}</span>
+          </div>
+          <div class="quarter-badges">
+            <span class="badge badge-marker">标记 {{ q.marker_count }}</span>
+            <span class="badge badge-ok">已确认证据 {{ q.confirmed_count }}</span>
+            <span class="badge badge-pending">待核 {{ q.pending_count }}</span>
+          </div>
+        </div>
+        <div class="quarter-actions">
+          <a class="btn btn-primary btn-sm" href="{{ url_for('quarter_page', quarter_id=q.id) }}">打开回看</a>
+          <button class="btn btn-danger-ghost btn-sm" data-delete-quarter="{{ q.id }}" data-title="{{ q.title }}">删除</button>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">
+      <div class="empty-icon">🎬</div>
+      <p>还没有节次。上传第一节原片，或先载入内置演示片段体验完整流程。</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/index.js') }}"></script>
+{% endblock %}
